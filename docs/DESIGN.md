@@ -85,7 +85,26 @@ on miss) → pure compute → respond. Narrative route additionally → narrator
   documented as a known limit under heavy concurrency.)
 - **search() 1000-result cap & page caps**: windows are capped (≤180 days)
   and page counts bounded; truncation is surfaced in `meta.truncated`, never
-  silent.
+  silent. When a flag is true, counts are **floors** computed from fetched
+  rows and percentiles are sample-based — deliberately consistent with each
+  other rather than mixing exact totals with sampled percentiles.
+- **No single-flight on cache miss** (review-gate finding, accepted):
+  N concurrent identical cold-cache requests each pay the upstream fan-out
+  (≤15 duplicate queries against a 5000/hr budget, idempotent last-write-wins).
+  At this scale a `Map<key, Promise>` with rejected-promise cleanup isn't
+  worth the review surface; it's the first production hardening step.
+- **Bot detection is structural only** (`__typename === "Bot"` or `[bot]`
+  suffix): GitHub's Copilot coding agent authors commits under the plain
+  login `Copilot` (a special account; `/users/Copilot` 404s) and is counted
+  as a human contributor, while its *reviews* are correctly flagged as bot
+  activity. Documented limitation rather than a hardcoded login denylist;
+  a configurable bot-list env var would be the clean extension.
+- **Evidence tolerance is 1% relative**: tight enough to catch invented
+  numbers, loose enough to allow honest rounding ("about 96 hours" for
+  96.4). Strings/booleans/nulls must match exactly.
+- **Review-state semantics**: PENDING reviews (drafts, not submitted) are
+  ignored; DISMISSED counts as a submitted review act but not an approval;
+  self-reviews and bot reviews are excluded from reviewer stats.
 
 ## Security
 
