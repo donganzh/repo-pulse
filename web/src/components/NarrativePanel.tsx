@@ -118,7 +118,7 @@ function EvidenceRow({
   insights: Insights;
 }) {
   const resolved = resolveMetricPath(insights, item.metric_path);
-  const matches = resolved === item.value;
+  const matches = valuesMatch(item.value, resolved);
   return (
     <tr>
       <td className="ev-claim">{item.claim}</td>
@@ -139,6 +139,23 @@ function EvidenceRow({
       </td>
     </tr>
   );
+}
+
+/**
+ * Mirrors valuesMatch in server/src/llm/evidence.ts: the server certifies
+ * evidence with 1% numeric tolerance (honest rounding), so the badge must
+ * agree with its verdict — strict equality here flags server-approved values.
+ */
+function valuesMatch(
+  cited: number | string | boolean | null,
+  actual: unknown,
+): boolean {
+  if (cited === null) return actual === null;
+  if (typeof cited === "string") return actual === cited;
+  if (typeof cited === "boolean") return actual === cited;
+  if (typeof actual !== "number") return false;
+  const tolerance = Math.max(Math.abs(actual) * 0.01, 0.01);
+  return Math.abs(actual - cited) <= tolerance;
 }
 
 /** Resolves paths like "pr_flow.p90_hours_to_merge" or "reviewers.top[0].reviews". */
