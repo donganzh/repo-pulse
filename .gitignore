@@ -8,3 +8,7 @@ dist/
 .loop/evidence/
 coverage/
 .DS_Store
+
+# local working files, not part of the submission
+.loop/
+CLAUDE.md
