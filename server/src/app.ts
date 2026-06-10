@@ -1,10 +1,15 @@
 import fastify, { type FastifyInstance } from "fastify";
 import { toProblem } from "./errors.js";
 import type { GitHubGateway } from "./github/gateway.js";
+import { UnconfiguredNarrator } from "./llm/claude.js";
+import type { NarrativeGenerator } from "./llm/narrator.js";
 import { registerInsightsRoute } from "./routes/insights.js";
+import { registerNarrativeRoute } from "./routes/narrative.js";
 
 export interface AppDeps {
   gateway: GitHubGateway;
+  /** Defaults to UnconfiguredNarrator — /narrative answers 503 until a key is set. */
+  narrator?: NarrativeGenerator;
   maxWindowDays?: number;
   now?: () => Date;
   logLevel?: string;
@@ -42,10 +47,15 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   app.get("/healthz", async () => ({ status: "ok" }));
 
-  registerInsightsRoute(app, {
-    gateway: deps.gateway,
+  const windowOpts = {
     maxWindowDays: deps.maxWindowDays ?? 180,
     now: deps.now ?? (() => new Date()),
+  };
+  registerInsightsRoute(app, { gateway: deps.gateway, ...windowOpts });
+  registerNarrativeRoute(app, {
+    gateway: deps.gateway,
+    narrator: deps.narrator ?? new UnconfiguredNarrator(),
+    ...windowOpts,
   });
 
   return app;

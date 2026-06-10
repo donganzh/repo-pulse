@@ -10,7 +10,7 @@ const schema = z.object({
     .min(1, "required — read-only PAT; GitHub GraphQL has no anonymous access"),
   GITHUB_GRAPHQL_URL: z.url().default("https://api.github.com/graphql"),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  ANTHROPIC_MODEL: z.string().default("claude-sonnet-4-6"),
+  ANTHROPIC_MODEL: z.string().default("claude-opus-4-8"),
   CACHE_DB_PATH: z.string().default("data/cache.db"),
   CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(600),
   MAX_WINDOW_DAYS: z.coerce.number().int().positive().max(366).default(180),
