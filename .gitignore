@@ -4,8 +4,7 @@ dist/
 .env
 .env.*
 !.env.example
-data/*.db
-data/*.db-*
+**/data/
 .loop/evidence/
 coverage/
 .DS_Store
