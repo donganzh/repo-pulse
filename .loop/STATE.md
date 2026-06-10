@@ -70,8 +70,19 @@ steps, AI usage), all evidence captured.
 - Cycle 0: PDF read; decisions asked & locked with user; repo initialized;
   this state file created. Background agent `gql-validator` dispatched to
   validate the 3 GraphQL queries against the live API (results land here).
+- Cycles 1-7 (2026-06-09): tasks 1-8 complete. 45/45 tests, lint+typecheck
+  green. Live verification PASSED: merged 120=120, closed 58=58, commits
+  115=115 vs independent gh queries (evidence/live-verification.md). Cache
+  hit serves in 5.5ms. Stack: Fastify 5, zod 4, better-sqlite3, Anthropic
+  SDK (claude-opus-4-8 default, messages.parse + zodOutputFormat).
+- User Q&A: explained Fastify-vs-Next.js, REST-surface/GraphQL-upstream
+  split, confirmed nothing pushed to GitHub yet (publish only on request).
 
 ## Findings / open questions
+
+- Copilot-agent commits use plain login "Copilot" (no [bot] suffix, User
+  node, /users/Copilot 404s) → counted as human; Copilot reviews ARE
+  flagged Bot. Inconsistent — review gate to decide fix vs document.
 
 - ANTHROPIC_API_KEY not set in user's shell — build with Fake; user adds key
   for live demo + evals. Remind in final summary.
