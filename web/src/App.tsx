@@ -9,6 +9,7 @@ import { Leaderboards } from "./components/Leaderboards";
 import { NarrativePanel } from "./components/NarrativePanel";
 import { InsightsSkeleton } from "./components/Skeletons";
 import { StatStrip } from "./components/StatStrip";
+import { WeeklyTrends } from "./components/WeeklyTrends";
 import type { Insights } from "./types";
 
 export function App() {
@@ -74,6 +75,7 @@ function Dashboard({ target }: { target: RepoWindow }) {
             <StatStrip data={insights.data} />
             <Leaderboards data={insights.data} />
             <IssueClosers flow={insights.data.issue_flow} />
+            <WeeklyTrends trends={insights.data.trends} />
             <DataQuality meta={insights.data.meta} />
           </>
         )}

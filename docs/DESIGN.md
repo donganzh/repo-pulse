@@ -106,6 +106,15 @@ on miss) → pure compute → respond. Narrative route additionally → narrator
   ignored; DISMISSED counts as a submitted review act but not an approval;
   self-reviews and bot reviews are excluded from reviewer stats.
 
+## Adding a second integration
+
+`ActivityProvider` (providers/types.ts) is the seam: one method returning
+provider-neutral rows (commits / pulls+reviews / issues / stale counts).
+A new source implements it, maps its data onto those rows, and registers in
+providers/factory.ts behind the `PROVIDER` enum. Everything downstream —
+window validation, metric math, trends, narrative, evidence validation,
+UI — is provider-agnostic by construction.
+
 ## Security
 
 - Token only via env; pino redacts auth headers; upstream errors wrapped.

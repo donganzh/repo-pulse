@@ -69,7 +69,9 @@ function stubFetch(
       ? "commits"
       : body.query.includes("MergedPRs")
         ? "pulls"
-        : "issues";
+        : body.query.includes("StaleCount")
+          ? "stale"
+          : "issues";
     const data = responder(name, body.variables);
     return new Response(JSON.stringify({ data }), { status: 200 });
   }) as typeof fetch;
@@ -83,6 +85,7 @@ function makeGateway(impl: typeof fetch, opts: { maxPages?: number } = {}) {
     cache: new InMemoryCache(600),
     fetchImpl: impl,
     maxPagesPerQuery: opts.maxPages ?? 5,
+    now: () => new Date("2026-06-09T15:00:00Z"),
   });
 }
 
@@ -223,9 +226,34 @@ describe("GitHubProvider", () => {
     const provider = makeGateway(impl);
 
     await provider.fetchActivity(REF, WINDOW);
-    expect(fetches).toBe(3);
+    expect(fetches).toBe(5); // 3 window queries + 2 stale counts
     await provider.fetchActivity(REF, WINDOW);
-    expect(fetches).toBe(3); // all three queries cached
+    expect(fetches).toBe(5); // all five queries cached
+  });
+
+  it("counts stale open items with a 14-day cutoff from injected now", async () => {
+    const { impl, requests } = stubFetch((name, vars) => {
+      if (name === "commits") return commitPage({});
+      if (name === "stale") {
+        const q = String(vars.q);
+        return { search: { issueCount: q.includes("is:pr") ? 7 : 9 } };
+      }
+      return emptySearch;
+    });
+
+    const activity = await makeGateway(impl).fetchActivity(REF, WINDOW);
+
+    expect(activity.stale).toEqual({ prs: 7, issues: 9, thresholdDays: 14 });
+    const staleQs = requests
+      .filter((r) => r.query.includes("StaleCount"))
+      .map((r) => String(r.variables.q));
+    // now = 2026-06-09 → cutoff 14 days earlier
+    expect(staleQs).toContain(
+      "repo:acme/rocket is:pr is:open updated:<2026-05-26",
+    );
+    expect(staleQs).toContain(
+      "repo:acme/rocket is:issue is:open updated:<2026-05-26",
+    );
   });
 
   it("maps NOT_FOUND to RepoNotFoundError", async () => {

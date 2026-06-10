@@ -66,6 +66,9 @@ export interface RepoActivity {
   pulls: PullRow[];
   issues: IssueRow[];
   truncated: { commits: boolean; pulls: boolean; issues: boolean };
+  /** Open items with no update for thresholdDays — current state, not
+   * window-scoped. */
+  stale: { prs: number; issues: number; thresholdDays: number };
 }
 
 export interface ActivityProvider {

@@ -12,6 +12,7 @@ export function emptyActivity(): RepoActivity {
     pulls: [],
     issues: [],
     truncated: { commits: false, pulls: false, issues: false },
+    stale: { prs: 0, issues: 0, thresholdDays: 14 },
   };
 }
 
