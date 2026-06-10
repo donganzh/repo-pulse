@@ -29,6 +29,8 @@ function base(overrides: Partial<Insights>): Insights {
       median_hours_to_close: null,
       top_closers: [],
     },
+    trends: { bucket_days: 7, weekly: [] },
+    stale: { open_prs: 0, open_issues: 0, threshold_days: 14 },
     meta: {
       generated_at: "2026-06-09T12:00:00Z",
       default_branch: "main",

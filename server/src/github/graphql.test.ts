@@ -5,8 +5,8 @@ import {
   UpstreamError,
   UpstreamRateLimitedError,
   UpstreamTimeoutError,
-} from "./gateway.js";
-import { GitHubGraphQLGateway } from "./graphql.js";
+} from "../providers/types.js";
+import { GitHubProvider } from "./graphql.js";
 
 const REF = { owner: "acme", repo: "rocket" };
 const WINDOW = { from: "2026-05-01", to: "2026-05-31" };
@@ -69,7 +69,9 @@ function stubFetch(
       ? "commits"
       : body.query.includes("MergedPRs")
         ? "pulls"
-        : "issues";
+        : body.query.includes("StaleCount")
+          ? "stale"
+          : "issues";
     const data = responder(name, body.variables);
     return new Response(JSON.stringify({ data }), { status: 200 });
   }) as typeof fetch;
@@ -77,16 +79,17 @@ function stubFetch(
 }
 
 function makeGateway(impl: typeof fetch, opts: { maxPages?: number } = {}) {
-  return new GitHubGraphQLGateway({
+  return new GitHubProvider({
     token: "test-token-do-not-leak",
     endpoint: "https://api.github.test/graphql",
     cache: new InMemoryCache(600),
     fetchImpl: impl,
     maxPagesPerQuery: opts.maxPages ?? 5,
+    now: () => new Date("2026-06-09T15:00:00Z"),
   });
 }
 
-describe("GitHubGraphQLGateway", () => {
+describe("GitHubProvider", () => {
   it("maps rows with null-user fallback and bot detection", async () => {
     const { impl } = stubFetch((name) => {
       if (name === "commits")
@@ -220,12 +223,37 @@ describe("GitHubGraphQLGateway", () => {
       fetches++;
       return name === "commits" ? commitPage({}) : emptySearch;
     });
-    const gateway = makeGateway(impl);
+    const provider = makeGateway(impl);
 
-    await gateway.fetchActivity(REF, WINDOW);
-    expect(fetches).toBe(3);
-    await gateway.fetchActivity(REF, WINDOW);
-    expect(fetches).toBe(3); // all three queries cached
+    await provider.fetchActivity(REF, WINDOW);
+    expect(fetches).toBe(5); // 3 window queries + 2 stale counts
+    await provider.fetchActivity(REF, WINDOW);
+    expect(fetches).toBe(5); // all five queries cached
+  });
+
+  it("counts stale open items with a 14-day cutoff from injected now", async () => {
+    const { impl, requests } = stubFetch((name, vars) => {
+      if (name === "commits") return commitPage({});
+      if (name === "stale") {
+        const q = String(vars.q);
+        return { search: { issueCount: q.includes("is:pr") ? 7 : 9 } };
+      }
+      return emptySearch;
+    });
+
+    const activity = await makeGateway(impl).fetchActivity(REF, WINDOW);
+
+    expect(activity.stale).toEqual({ prs: 7, issues: 9, thresholdDays: 14 });
+    const staleQs = requests
+      .filter((r) => r.query.includes("StaleCount"))
+      .map((r) => String(r.variables.q));
+    // now = 2026-06-09 → cutoff 14 days earlier
+    expect(staleQs).toContain(
+      "repo:acme/rocket is:pr is:open updated:<2026-05-26",
+    );
+    expect(staleQs).toContain(
+      "repo:acme/rocket is:issue is:open updated:<2026-05-26",
+    );
   });
 
   it("maps NOT_FOUND to RepoNotFoundError", async () => {
@@ -268,13 +296,13 @@ describe("GitHubGraphQLGateway", () => {
         { status: 200 },
       );
     }) as typeof fetch;
-    const gateway = makeGateway(impl);
+    const provider = makeGateway(impl);
 
-    await expect(gateway.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
+    await expect(provider.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
       UpstreamError,
     );
     const firstRound = fetches;
-    await expect(gateway.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
+    await expect(provider.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
       UpstreamError,
     );
     // A poisoned cache would serve the bad body without refetching.

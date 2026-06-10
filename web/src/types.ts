@@ -16,6 +16,14 @@ export interface ReviewerStat {
   prs_reviewed: number;
 }
 
+export interface WeeklyBucket {
+  start: string;
+  commits: number;
+  prs_merged: number;
+  issues_closed: number;
+  reviews: number;
+}
+
 export interface IssueCloser {
   login: string;
   closed: number;
@@ -44,6 +52,15 @@ export interface Insights {
     closed_count: number;
     median_hours_to_close: number | null;
     top_closers: IssueCloser[];
+  };
+  trends: {
+    bucket_days: number;
+    weekly: WeeklyBucket[];
+  };
+  stale: {
+    open_prs: number;
+    open_issues: number;
+    threshold_days: number;
   };
   meta: {
     generated_at: string;

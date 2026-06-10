@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { QueryCache } from "../cache/sqlite.js";
 import {
+  type ActivityProvider,
   type CommitRow,
   type DateWindow,
-  type GitHubGateway,
   type IssueRow,
   OWNER_RE,
   type PullRow,
@@ -15,11 +15,12 @@ import {
   UpstreamError,
   UpstreamRateLimitedError,
   UpstreamTimeoutError,
-} from "./gateway.js";
+} from "../providers/types.js";
 import {
   CLOSED_ISSUES_QUERY,
   COMMIT_HISTORY_QUERY,
   MERGED_PRS_QUERY,
+  STALE_COUNT_QUERY,
 } from "./queries.js";
 
 const PAGE_SIZE = 100;
@@ -119,6 +120,10 @@ const closedIssuesSchema = z.object({
   }),
 });
 
+const staleCountSchema = z.object({
+  search: z.object({ issueCount: z.number() }),
+});
+
 const graphqlBodySchema = z.object({
   data: z.unknown().optional(),
   errors: z
@@ -135,40 +140,47 @@ function isBot(
   return actor.__typename === "Bot" || (actor.login ?? "").endsWith("[bot]");
 }
 
-export interface GitHubGraphQLOptions {
+/** Open items untouched this long count as stale. */
+const STALE_AFTER_DAYS = 14;
+
+export interface GitHubProviderOptions {
   token: string;
   endpoint: string;
   cache: QueryCache;
   fetchImpl?: typeof fetch;
   maxPagesPerQuery?: number;
   timeoutMs?: number;
+  now?: () => Date;
 }
 
-export class GitHubGraphQLGateway implements GitHubGateway {
+export class GitHubProvider implements ActivityProvider {
   private readonly token: string;
   private readonly endpoint: string;
   private readonly cache: QueryCache;
   private readonly fetchImpl: typeof fetch;
   private readonly maxPages: number;
   private readonly timeoutMs: number;
+  private readonly now: () => Date;
 
-  constructor(opts: GitHubGraphQLOptions) {
+  constructor(opts: GitHubProviderOptions) {
     this.token = opts.token;
     this.endpoint = opts.endpoint;
     this.cache = opts.cache;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.maxPages = opts.maxPagesPerQuery ?? 5;
     this.timeoutMs = opts.timeoutMs ?? 15_000;
+    this.now = opts.now ?? (() => new Date());
   }
 
   async fetchActivity(ref: RepoRef, window: DateWindow): Promise<RepoActivity> {
     if (!OWNER_RE.test(ref.owner) || !REPO_RE.test(ref.repo)) {
       throw new RepoNotFoundError(ref);
     }
-    const [commits, pulls, issues] = await Promise.all([
+    const [commits, pulls, issues, stale] = await Promise.all([
       this.fetchCommits(ref, window),
       this.fetchPulls(ref, window),
       this.fetchIssues(ref, window),
+      this.fetchStaleCounts(ref),
     ]);
     return {
       defaultBranch: commits.defaultBranch,
@@ -180,7 +192,31 @@ export class GitHubGraphQLGateway implements GitHubGateway {
         pulls: pulls.truncated,
         issues: issues.truncated,
       },
+      stale,
     };
+  }
+
+  /** Current-state signal (not window-scoped): open items with no update
+   * for STALE_AFTER_DAYS. Count-only queries — 1 rate-limit point each. */
+  private async fetchStaleCounts(ref: RepoRef) {
+    const cutoff = new Date(
+      this.now().getTime() - STALE_AFTER_DAYS * 86_400_000,
+    )
+      .toISOString()
+      .slice(0, 10);
+    const count = async (kind: "pr" | "issue") => {
+      const parsed: z.infer<typeof staleCountSchema> = await this.execute(
+        ref,
+        STALE_COUNT_QUERY,
+        {
+          q: `repo:${ref.owner}/${ref.repo} is:${kind} is:open updated:<${cutoff}`,
+        },
+        staleCountSchema,
+      );
+      return parsed.search.issueCount;
+    };
+    const [prs, issues] = await Promise.all([count("pr"), count("issue")]);
+    return { prs, issues, thresholdDays: STALE_AFTER_DAYS };
   }
 
   private async fetchCommits(ref: RepoRef, window: DateWindow) {

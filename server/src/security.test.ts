@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
-import { FakeGitHubGateway } from "./github/fake.js";
+import { FakeActivityProvider } from "./providers/fake.js";
 
 const SECRET = "ghp_supersecrettoken12345";
 
@@ -8,7 +8,7 @@ describe("log redaction", () => {
   it("never writes auth header values to logs", async () => {
     const lines: string[] = [];
     const app = buildApp({
-      gateway: new FakeGitHubGateway(),
+      provider: new FakeActivityProvider(),
       logLevel: "info",
       logStream: { write: (msg) => void lines.push(msg) },
     });

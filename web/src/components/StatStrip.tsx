@@ -35,6 +35,11 @@ export function StatStrip({ data }: { data: Insights }) {
       value: fmtPct(reviewers.review_concentration),
       note: `top reviewer's share of ${fmtInt(reviewers.total_reviews)} reviews`,
     },
+    {
+      label: "stale open items",
+      value: fmtInt(data.stale.open_prs + data.stale.open_issues),
+      note: `${fmtInt(data.stale.open_prs)} PRs · ${fmtInt(data.stale.open_issues)} issues, no update ≥${data.stale.threshold_days}d`,
+    },
   ];
 
   return (

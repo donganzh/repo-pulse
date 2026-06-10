@@ -27,6 +27,11 @@ once with the errors fed back, then 502. Both external dependencies sit
 behind injected interfaces with Fakes, so the whole test suite runs without
 a network.
 
+The provider boundary is explicit: `ActivityProvider`
+(`server/src/providers/types.ts`) is the contract, GitHub is the sole
+implementation, and a `PROVIDER` env + factory select it — adding GitLab is
+one adapter plus one enum case, with routes/metrics/narrative/UI untouched.
+
 Decisions worth defending: **GraphQL upstream instead of REST** (PRs with
 nested reviews arrive in ~3 paginated queries at a measured rate-limit cost
 of 1 point each, instead of one REST call per PR; the price is that a token
@@ -50,8 +55,6 @@ the client was written.
 - Configurable bot identity list: GitHub's Copilot agent commits under the
   plain login `Copilot` and evades structural bot detection (its reviews
   are caught; its commits count as human). Documented limitation.
-- Trend lines (week-over-week deltas) — the gateway already returns dated
-  rows; it's a pure-function addition.
 - Live-run the eval suite and tune the narrative prompt against the LLM
   judge (the harness is built and calibrated with a known-bad generator;
   the live pass needs an API key).

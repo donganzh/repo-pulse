@@ -40,6 +40,11 @@ query MergedPRs($q: String!, $first: Int!, $after: String) {
   }
 }`;
 
+export const STALE_COUNT_QUERY = `
+query StaleCount($q: String!) {
+  search(query: $q, type: ISSUE, first: 1) { issueCount }
+}`;
+
 export const CLOSED_ISSUES_QUERY = `
 query ClosedIssues($q: String!, $first: Int!, $after: String) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {

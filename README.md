@@ -1,47 +1,62 @@
 # repo-pulse
 
-A small service that turns a GitHub repository's collaboration data into
-insights — contributor/reviewer leaderboards, PR/issue flow metrics, and an
-LLM-written narrative where **every cited number is validated against the
-real payload** before it reaches you.
+Turns a GitHub repository's collaboration data into insights — leaderboards,
+flow metrics, weekly trends — plus an LLM-written narrative where **every
+cited number is validated against the real payload before the response is
+allowed out**.
 
-Built for the Loop home assignment. Submission notes: [NOTES.md](NOTES.md).
-Design and tradeoffs: [docs/DESIGN.md](docs/DESIGN.md).
+Built for the Loop home assignment · [NOTES.md](NOTES.md) (submission notes)
+· [docs/DESIGN.md](docs/DESIGN.md) (tradeoffs)
+
+![repo-pulse UI](docs/screenshot-ui.png)
 
 ## Quickstart (~60 seconds)
 
-Prereqs: Node 22+, pnpm 9+, and a read-only GitHub token (GitHub's GraphQL
-API has no anonymous access — a fine-grained PAT with public-repo read, or a
-classic PAT with `public_repo`, is enough; `gh auth token` works too).
+> Prereqs: Node 22+, pnpm 9+, and a **read-only GitHub token** — GitHub's
+> GraphQL API has no anonymous access. A fine-grained PAT with public-repo
+> read works; so does `gh auth token`.
 
 ```bash
 pnpm install
 GITHUB_TOKEN=$(gh auth token) pnpm --filter @repo-pulse/server dev
 ```
 
-Then:
-
 ```bash
 curl "localhost:3000/api/v1/repos/vitest-dev/vitest/insights?from=2026-05-01&to=2026-06-01"
 curl "localhost:3000/api/v1/repos/vitest-dev/vitest/narrative?from=2026-05-01&to=2026-06-01"
-curl localhost:3000/healthz
 ```
 
-The narrative endpoint needs `ANTHROPIC_API_KEY` as well; without it the
-endpoint answers a clear 503 (everything else works).
+The narrative endpoint additionally needs `ANTHROPIC_API_KEY` — without it,
+it answers a clear 503 and everything else keeps working.
 
-### Docker (one command)
+**One-command run (API + UI on :3000):**
 
 ```bash
 GITHUB_TOKEN=... ANTHROPIC_API_KEY=... docker compose up --build
-# API + frontend at http://localhost:3000
 ```
 
-### Frontend (dev mode)
+**Frontend dev mode:** `pnpm --filter @repo-pulse/web dev` → http://localhost:5173
 
-```bash
-pnpm --filter @repo-pulse/web dev   # http://localhost:5173, proxies /api → :3000
+## How it fits together
+
 ```
+request ──▶ zod validation ──▶ ActivityProvider ──▶ pure metric fns ──▶ JSON
+                                │ (interface)
+                                ├─ GitHubProvider: 3 GraphQL queries + 2
+                                │  stale counts, paginated, page-budgeted
+                                └─ SQLite query cache (TTL, validated-
+                                   before-cache; ~5ms warm vs ~2s cold)
+
+/narrative = same pipeline ──▶ Claude (structured output) ──▶ evidence
+             validator: every metric_path must resolve + match (1% tol);
+             retry once with errors fed back, then fail loud with 502
+```
+
+A background worker (`SYNC_REPOS`) keeps configured repos warm on an
+interval. Adding another integration (GitLab, Jira, …) is one
+`ActivityProvider` implementation plus one case in
+`server/src/providers/factory.ts` — routes, metrics, narrative, and UI are
+provider-agnostic.
 
 ## API
 
@@ -51,69 +66,63 @@ GET /api/v1/repos/{owner}/{repo}/insights?from=YYYY-MM-DD&to=YYYY-MM-DD
 GET /api/v1/repos/{owner}/{repo}/narrative?from=YYYY-MM-DD&to=YYYY-MM-DD
 ```
 
-`from`/`to` are inclusive calendar dates (UTC); default is the trailing 30
-days, maximum window 180 days. Errors are `application/problem+json` with
-meaningful statuses (400 invalid input, 404 unknown repo, 502/503/504 for
-upstream failures with detail).
+`from`/`to` are inclusive UTC dates; default is the trailing 30 days, cap
+180. Errors are `application/problem+json` with meaningful statuses (400
+invalid input, 404 unknown repo, 502/503/504 upstream failures with detail).
 
-### What the metrics mean (and why these)
+### Metrics — what they mean, and why
 
-- **contributors** — commits to the default branch with lines added/removed
-  and distinct active days. Authors whose git email isn't linked to a GitHub
-  account appear under their git name. Bots (`__typename Bot` or `[bot]`
-  suffix) are excluded from leaderboards and counted in `meta.bots`.
-- **reviewers** — submitted reviews on PRs merged in the window (approvals
-  and changes-requested broken out; self-reviews, bot reviews, and unsent
-  PENDING drafts excluded). `review_concentration` is the top reviewer's
-  share of all reviews — a bus-factor signal: a team can look healthy on
-  commit counts while one person silently gates every merge. That gap
-  between "who ships" and "who approves" is the most interesting single
-  number here, and it's what the narrative endpoint reasons about.
-- **pr_flow** — merged count plus median and p90 hours from PR creation to
-  merge (nearest-rank percentiles). The median/p90 split matters: a fast
-  median with a slow p90 means a stalled long tail, not general slowness.
-- **issue_flow** — issues closed, median hours-to-close, top closers
-  (attributed via the final CLOSED_EVENT actor).
-- **meta.truncated** — page budgets cap each source (commits/PRs/issues at
-  500 rows; reviews at 50 per PR). When a flag is true, counts are floors,
-  never silently wrong; the narrative is instructed to lower its confidence.
+| Field | Meaning | Why it's here |
+|---|---|---|
+| `contributors` | commits to the default branch, lines ±, active days | who builds, and how concentrated the work is |
+| `reviewers` | reviews on PRs merged in the window (approvals / changes-requested; self-reviews, bots, unsent drafts excluded) | who carries the review load |
+| `reviewers.review_concentration` | top reviewer's share of all reviews (0..1) | **the headline number** — a bus-factor signal; a team can look healthy on commits while one person silently gates every merge |
+| `pr_flow` | merged count, median + p90 hours-to-merge (nearest-rank) | fast median + slow p90 = a stalled long tail, invisible in averages |
+| `issue_flow` | closed count, median hours-to-close, top closers (final CLOSED_EVENT actor) | who actually finishes things |
+| `trends.weekly` | 7-day buckets of commits / merges / closes / reviews; sums reconcile exactly with the totals above | direction, not just level — "is it slowing down?" |
+| `stale` | open PRs/issues with no update ≥14 days (current state, not window-scoped) | what's rotting in the queue right now |
+| `meta.truncated` | per-source flags when page budgets capped a fetch | counts become floors, never silently wrong; the LLM lowers confidence |
+| `meta.bots` | bot commits/reviews excluded from leaderboards | bot churn shouldn't win a leaderboard |
+
+Unlinked git emails appear under their git author name. GitHub's Copilot
+agent commits under the plain login `Copilot` and counts as human — a
+documented limitation (its *reviews* are flagged as bots).
 
 ### The narrative contract
 
 `/narrative` returns `{ narrative, hypothesis: { statement, confidence },
 evidence: [{ claim, metric_path, value }], insights }`. Every evidence item
-must resolve to a real scalar in the embedded insights payload and match its
-value (1% tolerance for numbers). The server validates this, retries once
-with the validation errors fed back, then fails loud with a 502 — the model
-never gets to invent numbers silently.
+must resolve to a real scalar in the embedded payload and match its value.
+Validated server-side; one retry with the errors fed back; then 502. The UI
+re-resolves each citation and shows ✓/≠ per row.
 
 ## Development
 
 ```bash
-pnpm -r typecheck   # TS strict across server/web/evals
-pnpm test           # 55 vitest specs, no network
+pnpm test           # 58 vitest specs, no network (Fakes for GitHub + LLM)
+pnpm -r typecheck   # TS strict everywhere
 pnpm lint           # Biome
-EVAL_FAKE=1 pnpm --filter @repo-pulse/evals eval   # eval harness plumbing check
-ANTHROPIC_API_KEY=... pnpm --filter @repo-pulse/evals eval  # live evals + LLM judge
+EVAL_FAKE=1 pnpm --filter @repo-pulse/evals eval        # eval plumbing check
+ANTHROPIC_API_KEY=... pnpm --filter @repo-pulse/evals eval  # live evals + judge
 ```
 
-The eval harness (see [evals/README.md](evals/README.md)) runs 8
-planted-story fixtures through the narrative prompt with objective checks,
-hallucination canaries, and an LLM judge — run it before changing the
-prompt or model.
+The eval harness ([evals/README.md](evals/README.md)) runs 8 planted-story
+fixtures with objective checks, hallucination canaries, and an LLM judge.
+Last live run: 8/8 pass, judge faithfulness 5.0.
 
 ## Configuration
 
 | Variable | Default | Notes |
 |---|---|---|
-| `GITHUB_TOKEN` | — (required) | read-only PAT |
+| `GITHUB_TOKEN` | — **required** | read-only PAT |
 | `ANTHROPIC_API_KEY` | unset | enables `/narrative` |
-| `ANTHROPIC_MODEL` | `claude-opus-4-8` | narrative + eval judge model |
-| `PORT` / `HOST` | `3000` / `127.0.0.1` | use `HOST=0.0.0.0` in containers |
+| `ANTHROPIC_MODEL` | `claude-opus-4-8` | narrative + eval judge |
+| `PROVIDER` | `github` | activity source (see `providers/factory.ts`) |
+| `PORT` / `HOST` | `3000` / `127.0.0.1` | `HOST=0.0.0.0` in containers |
 | `CACHE_DB_PATH` | `data/cache.db` | SQLite query cache |
 | `CACHE_TTL_SECONDS` | `600` | upstream response TTL |
 | `MAX_WINDOW_DAYS` | `180` | request window cap |
-| `SYNC_REPOS` | empty | comma-separated `owner/repo` list to keep warm |
+| `SYNC_REPOS` | empty | `owner/repo,owner/repo` to keep warm |
 | `SYNC_INTERVAL_SECONDS` | `900` | warmer cadence |
 | `WEB_DIST` | unset | serve built frontend from the API process |
-| `LOG_LEVEL` | `info` | pino level; auth headers always redacted |
+| `LOG_LEVEL` | `info` | pino; auth headers always redacted |

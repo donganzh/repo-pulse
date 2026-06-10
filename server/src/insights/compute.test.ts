@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyActivity } from "../github/fake.js";
-import type { RepoActivity } from "../github/gateway.js";
+import { emptyActivity } from "../providers/fake.js";
+import type { RepoActivity } from "../providers/types.js";
 import { computeInsights } from "./compute.js";
 
 const CTX = {
@@ -140,9 +140,71 @@ const richActivity: RepoActivity = {
     },
   ],
   truncated: { commits: false, pulls: true, issues: false },
+  stale: { prs: 3, issues: 5, thresholdDays: 14 },
 };
 
 describe("computeInsights", () => {
+  it("buckets weekly trends as hand-derived and reconciles with totals", () => {
+    const insights = computeInsights(richActivity, CTX);
+
+    // 31-day window from 2026-05-01 → five 7-day buckets
+    expect(insights.trends.bucket_days).toBe(7);
+    expect(insights.trends.weekly).toEqual([
+      {
+        start: "2026-05-01",
+        commits: 0,
+        prs_merged: 1,
+        issues_closed: 3,
+        reviews: 0,
+      },
+      {
+        start: "2026-05-08",
+        commits: 6,
+        prs_merged: 2,
+        issues_closed: 0,
+        reviews: 4,
+      },
+      {
+        start: "2026-05-15",
+        commits: 0,
+        prs_merged: 0,
+        issues_closed: 0,
+        reviews: 0,
+      },
+      {
+        start: "2026-05-22",
+        commits: 0,
+        prs_merged: 0,
+        issues_closed: 0,
+        reviews: 0,
+      },
+      {
+        start: "2026-05-29",
+        commits: 0,
+        prs_merged: 0,
+        issues_closed: 0,
+        reviews: 0,
+      },
+    ]);
+
+    // weekly sums must reconcile exactly with the headline totals
+    const sum = (k: "commits" | "prs_merged" | "issues_closed" | "reviews") =>
+      insights.trends.weekly.reduce((s, w) => s + w[k], 0);
+    expect(sum("commits")).toBe(insights.contributors.total_commits);
+    expect(sum("prs_merged")).toBe(insights.pr_flow.merged_count);
+    expect(sum("issues_closed")).toBe(insights.issue_flow.closed_count);
+    expect(sum("reviews")).toBe(insights.reviewers.total_reviews);
+  });
+
+  it("passes stale counts through with the threshold", () => {
+    const insights = computeInsights(richActivity, CTX);
+    expect(insights.stale).toEqual({
+      open_prs: 3,
+      open_issues: 5,
+      threshold_days: 14,
+    });
+  });
+
   it("computes the full fixture exactly as hand-derived", () => {
     const insights = computeInsights(richActivity, CTX);
 

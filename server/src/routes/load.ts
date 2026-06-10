@@ -1,9 +1,9 @@
-import type { GitHubGateway } from "../github/gateway.js";
 import { computeInsights, type Insights } from "../insights/compute.js";
+import type { ActivityProvider } from "../providers/types.js";
 import { parseRepoWindow, type WindowOptions } from "./window.js";
 
 export interface LoadDeps extends WindowOptions {
-  gateway: GitHubGateway;
+  provider: ActivityProvider;
 }
 
 /** Shared request pipeline: validate input → fetch activity → compute. */
@@ -13,7 +13,7 @@ export async function loadInsights(
   query: unknown,
 ): Promise<Insights> {
   const { ref, window } = parseRepoWindow(params, query, deps);
-  const activity = await deps.gateway.fetchActivity(ref, window);
+  const activity = await deps.provider.fetchActivity(ref, window);
   return computeInsights(activity, {
     repoSlug: `${ref.owner}/${ref.repo}`,
     window,

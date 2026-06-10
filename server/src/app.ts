@@ -1,14 +1,14 @@
 import fastifyStatic from "@fastify/static";
 import fastify, { type FastifyInstance } from "fastify";
 import { toProblem } from "./errors.js";
-import type { GitHubGateway } from "./github/gateway.js";
 import { UnconfiguredNarrator } from "./llm/claude.js";
 import type { NarrativeGenerator } from "./llm/narrator.js";
+import type { ActivityProvider } from "./providers/types.js";
 import { registerInsightsRoute } from "./routes/insights.js";
 import { registerNarrativeRoute } from "./routes/narrative.js";
 
 export interface AppDeps {
-  gateway: GitHubGateway;
+  provider: ActivityProvider;
   /** Defaults to UnconfiguredNarrator — /narrative answers 503 until a key is set. */
   narrator?: NarrativeGenerator;
   maxWindowDays?: number;
@@ -58,9 +58,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     maxWindowDays: deps.maxWindowDays ?? 180,
     now: deps.now ?? (() => new Date()),
   };
-  registerInsightsRoute(app, { gateway: deps.gateway, ...windowOpts });
+  registerInsightsRoute(app, { provider: deps.provider, ...windowOpts });
   registerNarrativeRoute(app, {
-    gateway: deps.gateway,
+    provider: deps.provider,
     narrator: deps.narrator ?? new UnconfiguredNarrator(),
     ...windowOpts,
   });

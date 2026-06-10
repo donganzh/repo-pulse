@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
-import { FakeGitHubGateway } from "../github/fake.js";
 import { FakeNarrator } from "../llm/fake.js";
 import type { Narrative } from "../llm/narrator.js";
+import { FakeActivityProvider } from "../providers/fake.js";
 
 const NOW = () => new Date("2026-06-09T15:00:00Z");
 const URL = "/api/v1/repos/acme/rocket/narrative?from=2026-05-01&to=2026-05-31";
@@ -29,7 +29,7 @@ const invalidNarrative: Narrative = {
 
 function appWith(narrator: FakeNarrator) {
   return buildApp({
-    gateway: new FakeGitHubGateway(),
+    provider: new FakeActivityProvider(),
     narrator,
     now: NOW,
     logLevel: "silent",
@@ -88,7 +88,7 @@ describe("GET /api/v1/repos/:owner/:repo/narrative", () => {
 
   it("answers 503 when no ANTHROPIC_API_KEY is configured", async () => {
     const app = buildApp({
-      gateway: new FakeGitHubGateway(),
+      provider: new FakeActivityProvider(),
       now: NOW,
       logLevel: "silent",
     });

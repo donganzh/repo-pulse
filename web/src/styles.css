@@ -757,3 +757,19 @@ button:focus-visible::after {
     animation: none;
   }
 }
+
+/* weekly cadence */
+.trend-board {
+  margin-top: 22px;
+}
+
+.trend-commits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trend-commits .metric-bar {
+  flex: 1;
+  min-width: 60px;
+}
