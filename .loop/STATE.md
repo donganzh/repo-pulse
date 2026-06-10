@@ -4,7 +4,7 @@ This file is the loop's memory. Every cycle: read this file, take the top
 unblocked backlog item, implement it, verify it, update this file, commit.
 If context is lost, this file is sufficient to resume.
 
-Updated: 2026-06-09 (cycle 0 — scaffolding)
+Updated: 2026-06-09 23:30 (final cycle — all core + all four bonuses done)
 
 ## Goal — definition of done (verifiable)
 
@@ -77,6 +77,26 @@ steps, AI usage), all evidence captured.
   SDK (claude-opus-4-8 default, messages.parse + zodOutputFormat).
 - User Q&A: explained Fastify-vs-Next.js, REST-surface/GraphQL-upstream
   split, confirmed nothing pushed to GitHub yet (publish only on request).
+- REVIEW GATE (38 agents): 1 confirmed finding (reviewsTruncated dropped),
+  1 real-but-skippable (no single-flight → documented). 31 verifier agents
+  died on the Claude session limit (resets 3am Toronto) — their finding
+  titles survived; each was verified INLINE against the source and fixed or
+  documented (see fix(review-gate) commit + DESIGN.md tradeoffs).
+- Bonuses all done: eval harness (calibrated, fake 0% by design), Docker
+  (image builds + container smoke: healthz/UI/live API green; root-caused
+  a pnpm-11 minimumReleaseAge failure → pinned packageManager pnpm@9.15.0),
+  React frontend (terminal/matrix theme per Barton; alignment fix; verified
+  in browser, screenshots in evidence/), sync worker (wired via SYNC_REPOS).
+- README + NOTES.md written. Final: 55/55 tests, typecheck/lint clean.
+
+## Remaining for Barton (not loop-completable)
+
+1. ANTHROPIC_API_KEY — live /narrative smoke + live eval run
+   (`ANTHROPIC_API_KEY=... pnpm --filter @repo-pulse/evals eval`).
+2. Read the code (comprehension-debt rule); tweak NOTES.md §4 voice.
+3. Publish decision: create GitHub repo + push, or zip with .git.
+4. Optional: re-run the multi-agent review after 3am if more adversarial
+   passes are wanted.
 
 ## Findings / open questions
 

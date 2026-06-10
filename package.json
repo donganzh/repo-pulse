@@ -2,6 +2,7 @@
   "name": "repo-pulse",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@9.15.0",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
