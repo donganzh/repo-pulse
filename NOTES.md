@@ -64,9 +64,8 @@ the client was written.
 ## 4. What AI was used for, and how
 
 This project was built with Claude Code, deliberately structured as a
-"loop" rather than ad-hoc prompting — the working state lives in
-`.loop/STATE.md` (goals, backlog, findings, evidence), so the process is
-auditable in-repo:
+"loop" rather than ad-hoc prompting — a state file held goals, backlog,
+findings, and verification evidence, and every cycle ran against it:
 
 - **Before implementation**: a checker agent validated all three GraphQL
   query shapes against the live API and found the data hazards (null
@@ -75,8 +74,7 @@ auditable in-repo:
   fixtures and code defenses.
 - **Implementation**: written by the agent under TDD with hand-derived
   fixture expectations; every endpoint live-verified against independent
-  GitHub queries (merged 120=120, closed 58=58, commits 115=115 —
-  `.loop/evidence/live-verification.md`).
+  GitHub queries (merged 120=120, closed 58=58, commits 115=115).
 - **Review**: an adversarial multi-agent review gate (five reviewers along
   this rubric's dimensions, each finding then re-verified by a skeptic
   against the source) produced the fixes in the `fix(review-gate)` commit —
