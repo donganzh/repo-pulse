@@ -1,0 +1,80 @@
+# repo-pulse — Loop State
+
+This file is the loop's memory. Every cycle: read this file, take the top
+unblocked backlog item, implement it, verify it, update this file, commit.
+If context is lost, this file is sufficient to resume.
+
+Updated: 2026-06-09 (cycle 0 — scaffolding)
+
+## Goal — definition of done (verifiable)
+
+Core (must all hold before any bonus work starts):
+- [ ] `pnpm -r typecheck`, `pnpm -r test`, `pnpm lint` all green
+- [ ] `GET /api/v1/repos/:owner/:repo/insights?from&to` returns contributor /
+      reviewer / PR-flow / issue-flow metrics; numbers verified against
+      fixtures in unit tests AND one live repo (curl evidence in .loop/evidence/)
+- [ ] `GET /api/v1/repos/:owner/:repo/narrative?from&to` returns
+      { narrative, hypothesis{statement, confidence}, evidence[] } where every
+      evidence item resolves to a real value in the insights payload
+      (enforced by code, covered by tests, Fake LLM in CI)
+- [ ] Input validation: owner/repo charset, ISO dates, window cap; structured
+      problem+json errors; upstream 403/404/timeout mapped sensibly
+- [ ] GITHUB_TOKEN / ANTHROPIC_API_KEY never appear in logs (redaction test)
+- [ ] README quickstart works in ≤60s with just a GITHUB_TOKEN
+
+Bonuses (strict order, each gated on the previous being green):
+- [ ] Eval harness for the narrative prompt (`pnpm eval`)
+- [ ] Dockerfile + docker-compose.yml (one-command run)
+- [ ] React frontend: date-range picker, leaderboards, narrative card
+- [ ] Background sync worker pre-warming the cache for configured repos
+
+Exit criteria for the whole loop: adversarial review workflow run, confirmed
+findings fixed, NOTES.md written (run instructions, architecture tour, next
+steps, AI usage), all evidence captured.
+
+## Locked decisions
+
+- Integration: GitHub **GraphQL** API (token required — assignment expects a
+  read-only PAT; GraphQL kills the N+1 on PR reviews). 3 query shapes:
+  commit history, merged PRs + reviews via search, closed issues + closer.
+- Stack: pnpm workspaces (`server`, `web`), TS 5 strict ESM, Fastify 5,
+  zod v4 (env + routes + LLM output), better-sqlite3 query-level cache
+  (deliberately NOT an ORM — one cache table; tradeoff documented), Vitest 3,
+  Biome, React 19 + Vite + TanStack Query.
+- LLM: Claude API behind `NarrativeGenerator` interface + Fake for tests.
+  Evidence chain post-validated against the insights payload; one retry on
+  validation failure, then explicit error (no silent fallback).
+- Git: work on `feature/core-service`; explicit staging only.
+
+## Backlog (ordered; do not reorder without noting why)
+
+| # | Task | Verify by |
+|---|------|-----------|
+| 1 | Scaffold workspaces, tsconfig, Biome, Vitest wiring | `pnpm -r typecheck` green on empty skeleton |
+| 2 | Config module (zod env) + Fastify app factory + /healthz | unit test + curl /healthz |
+| 3 | GitHub GraphQL client + Fake + SQLite cache layer | unit tests w/ Fake; queries match validator agent findings |
+| 4 | Insights computation (pure functions) — TDD, fixtures first | numbers add up by hand on fixtures |
+| 5 | /insights route: validation, errors, wiring | fastify.inject tests incl. error paths |
+| 6 | Narrative: Claude client, schema, evidence validation, /narrative route | tests w/ Fake; live smoke if key present |
+| 7 | Log redaction + security pass | redaction test; grep logs for token |
+| 8 | Live verification vs real repo | curl outputs saved to .loop/evidence/ |
+| 9 | REVIEW GATE: adversarial workflow (correctness/security/perf/tests/simplicity), fix confirmed findings | review report; fixes committed |
+| 10 | Eval harness | `pnpm eval` runs; gates documented |
+| 11 | Docker + compose | `docker compose up` serves /healthz |
+| 12 | Frontend | manual demo + screenshot in evidence |
+| 13 | Sync worker | warmed-cache test; logs show cycle |
+| 14 | README + NOTES.md final; final review pass | reread everything; quickstart timed |
+
+## Done
+
+- Cycle 0: PDF read; decisions asked & locked with user; repo initialized;
+  this state file created. Background agent `gql-validator` dispatched to
+  validate the 3 GraphQL queries against the live API (results land here).
+
+## Findings / open questions
+
+- ANTHROPIC_API_KEY not set in user's shell — build with Fake; user adds key
+  for live demo + evals. Remind in final summary.
+- gh CLI authenticated as `donganzh` — dev token via `gh auth token`
+  (never write it to disk or .env).
+- gql-validator results: PENDING (cycle 1 must incorporate before task 3).
