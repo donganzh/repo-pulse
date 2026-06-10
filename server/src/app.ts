@@ -13,6 +13,8 @@ export interface AppDeps {
   maxWindowDays?: number;
   now?: () => Date;
   logLevel?: string;
+  /** Test seam: capture log output to assert redaction. */
+  logStream?: { write(msg: string): void };
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -22,11 +24,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       redact: {
         paths: [
           "req.headers.authorization",
-          "req.headers['x-api-key']",
-          "err.config.headers",
+          'req.headers["x-api-key"]',
+          "headers.authorization",
+          'headers["x-api-key"]',
         ],
         censor: "[redacted]",
       },
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
     },
   });
 

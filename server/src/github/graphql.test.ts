@@ -170,7 +170,7 @@ describe("GitHubGraphQLGateway", () => {
 
   it("paginates commits and flags truncation at the page budget", async () => {
     let commitCalls = 0;
-    const { impl, requests } = stubFetch((name, vars) => {
+    const { impl, requests } = stubFetch((name) => {
       if (name !== "commits") return emptySearch;
       commitCalls++;
       return commitPage({
