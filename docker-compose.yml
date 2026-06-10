@@ -1,0 +1,13 @@
+services:
+  repo-pulse:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?set GITHUB_TOKEN (read-only PAT)}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - repo-pulse-cache:/data
+
+volumes:
+  repo-pulse-cache:
