@@ -77,4 +77,19 @@ steps, AI usage), all evidence captured.
   for live demo + evals. Remind in final summary.
 - gh CLI authenticated as `donganzh` — dev token via `gh auth token`
   (never write it to disk or .env).
-- gql-validator results: PENDING (cycle 1 must incorporate before task 3).
+- gql-validator results (2026-06-09, live API): all 3 queries valid VERBATIM,
+  cost=1 point each (5000/hr budget — generous). Required code defenses:
+  1. commit `author.user` CAN be null (observed live; unlinked git email) —
+     fall back to author.name/email for identity.
+  2. PR `author` / ClosedEvent `actor` nullable (deleted "ghost" users).
+  3. Pagination: 100/page max; search has 1000-result hard cap — cap window
+     ≤180d, bound pages, surface `meta.truncated`, never silently drop.
+  4. Window semantics: search `from..to` is INCLUSIVE both ends; commit
+     history `until:` is a timestamp. Normalize: [fromT00:00:00Z,
+     toT23:59:59Z] so both sources agree.
+  5. Bots appear as normal logins in reviews (observed:
+     chatgpt-codex-connector). Add `__typename` (User|Bot) to author fields;
+     exclude bots from leaderboards, count them in meta.
+  6. `type:ISSUE` works for PR search, NOT deprecated; `type:PR` does not
+     exist. Token: GraphQL has NO unauthenticated mode; classic PAT needs
+     public_repo (or repo); fine-grained PAT with public-repo read works.
