@@ -12,9 +12,10 @@ Built for the Loop home assignment · [NOTES.md](NOTES.md) (submission notes)
 
 ## Quickstart (~60 seconds)
 
-> Prereqs: Node 22+, pnpm 9+, and a **read-only GitHub token** — GitHub's
-> GraphQL API has no anonymous access. A fine-grained PAT with public-repo
-> read works; so does `gh auth token`.
+> Prereqs: Node 22+ and pnpm (no pnpm? `corepack enable` — it ships with
+> Node, and this repo pins the exact pnpm version), plus a **read-only
+> GitHub token** — GitHub's GraphQL API has no anonymous access, even for
+> public repos. See [Getting the credentials](#getting-the-credentials).
 
 ```bash
 pnpm install
@@ -33,9 +34,47 @@ it answers a clear 503 and everything else keeps working.
 
 ```bash
 GITHUB_TOKEN=... ANTHROPIC_API_KEY=... docker compose up --build
+# or: cp .env.example .env, fill it in, then just `docker compose up --build`
 ```
 
 **Frontend dev mode:** `pnpm --filter @repo-pulse/web dev` → http://localhost:5173
+
+## Getting the credentials
+
+### `GITHUB_TOKEN` — required, takes about a minute
+
+Any of these three works; all are read-only with access to public data only.
+
+1. **GitHub CLI (fastest)** — if you have `gh` installed and logged in:
+   ```bash
+   GITHUB_TOKEN=$(gh auth token)
+   ```
+2. **Fine-grained PAT (recommended for a fresh token)** —
+   github.com → your avatar → **Settings** → **Developer settings** →
+   **Personal access tokens** → **Fine-grained tokens** → **Generate new
+   token**. Give it a name and expiry, leave *Repository access* on
+   **"Public repositories (read-only)"** (the default), grant **no** extra
+   permissions, and generate. Copy the `github_pat_…` value.
+3. **Classic PAT** — same page → **Tokens (classic)** → **Generate new
+   token (classic)** → tick only the **`public_repo`** scope → generate.
+
+Booting without a token fails fast with a message explaining exactly this.
+
+### `ANTHROPIC_API_KEY` — optional, enables `/narrative`
+
+1. Sign in at **console.anthropic.com** (an Anthropic *API* account with
+   billing — separate from a claude.ai subscription).
+2. **Settings → API keys → Create key**, copy the `sk-ant-…` value — it is
+   shown only once.
+3. Cost ballpark: each `/narrative` call is a single model invocation —
+   typically a few cents.
+
+Without this key, `/insights`, the UI, and the whole test suite still work;
+`/narrative` answers `503` with a message telling you what to set.
+
+Set both as environment variables (inline, or `cp .env.example .env` and
+fill it in — the `.env` file is read by `docker compose`; the bare `pnpm
+dev` path takes them from the shell).
 
 ## How it fits together
 
