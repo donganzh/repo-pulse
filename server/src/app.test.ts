@@ -1,17 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { AppError } from "./errors.js";
+import { FakeGitHubGateway } from "./github/fake.js";
 
 describe("app basics", () => {
   it("serves /healthz", async () => {
-    const app = buildApp({ logLevel: "silent" });
+    const app = buildApp({
+      gateway: new FakeGitHubGateway(),
+      logLevel: "silent",
+    });
     const res = await app.inject({ method: "GET", url: "/healthz" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "ok" });
   });
 
   it("returns problem+json for unknown routes", async () => {
-    const app = buildApp({ logLevel: "silent" });
+    const app = buildApp({
+      gateway: new FakeGitHubGateway(),
+      logLevel: "silent",
+    });
     const res = await app.inject({ method: "GET", url: "/nope" });
     expect(res.statusCode).toBe(404);
     expect(res.headers["content-type"]).toContain("application/problem+json");
@@ -19,7 +26,10 @@ describe("app basics", () => {
   });
 
   it("maps AppError to its status and hides internals on unexpected errors", async () => {
-    const app = buildApp({ logLevel: "silent" });
+    const app = buildApp({
+      gateway: new FakeGitHubGateway(),
+      logLevel: "silent",
+    });
     app.get("/teapot", async () => {
       throw new AppError(418, "I'm a teapot", "short and stout");
     });

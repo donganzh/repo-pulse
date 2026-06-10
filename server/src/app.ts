@@ -1,14 +1,19 @@
 import fastify, { type FastifyInstance } from "fastify";
 import { toProblem } from "./errors.js";
+import type { GitHubGateway } from "./github/gateway.js";
+import { registerInsightsRoute } from "./routes/insights.js";
 
-export interface AppOptions {
+export interface AppDeps {
+  gateway: GitHubGateway;
+  maxWindowDays?: number;
+  now?: () => Date;
   logLevel?: string;
 }
 
-export function buildApp(opts: AppOptions = {}): FastifyInstance {
+export function buildApp(deps: AppDeps): FastifyInstance {
   const app = fastify({
     logger: {
-      level: opts.logLevel ?? "info",
+      level: deps.logLevel ?? "info",
       redact: {
         paths: [
           "req.headers.authorization",
@@ -36,6 +41,12 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   });
 
   app.get("/healthz", async () => ({ status: "ok" }));
+
+  registerInsightsRoute(app, {
+    gateway: deps.gateway,
+    maxWindowDays: deps.maxWindowDays ?? 180,
+    now: deps.now ?? (() => new Date()),
+  });
 
   return app;
 }
