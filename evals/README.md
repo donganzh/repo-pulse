@@ -24,6 +24,11 @@ Calibration: the offline template narrator passes all mechanical checks
 but fails recall (0% pass) — by design. If a prompt change makes the fake
 pass or a live model fail, the metrics moved, not just the model.
 
+Live run 2026-06-10 (`claude-opus-4-8`): 8/8 PASS — recall 1.00 on every
+case, all confidence bands respected (including correctly-low confidence on
+sparse/truncated data), zero canary hits, judge faithfulness 5.00 avg /
+specificity 5.00 / insight 4.88. Both gates green.
+
 Prompt versions: the system prompt lives in `server/src/llm/claude.ts`;
 change it in a branch, run `pnpm eval` live, and compare aggregates before
 merging.
