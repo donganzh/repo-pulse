@@ -1,5 +1,10 @@
 import { AppError } from "../errors.js";
 
+/** Single source of truth for owner/repo charset — these strings end up
+ * interpolated into GitHub search queries, so the rules are security rules. */
+export const OWNER_RE = /^[A-Za-z0-9-]{1,39}$/;
+export const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
+
 export interface RepoRef {
   owner: string;
   repo: string;
@@ -39,11 +44,8 @@ export interface ReviewRow {
 
 export interface PullRow {
   number: number;
-  title: string;
   createdAt: string;
   mergedAt: string;
-  additions: number;
-  deletions: number;
   authorLogin: string | null;
   authorIsBot: boolean;
   reviews: ReviewRow[];

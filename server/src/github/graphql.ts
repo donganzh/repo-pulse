@@ -6,7 +6,9 @@ import {
   type DateWindow,
   type GitHubGateway,
   type IssueRow,
+  OWNER_RE,
   type PullRow,
+  REPO_RE,
   type RepoActivity,
   RepoNotFoundError,
   type RepoRef,
@@ -21,11 +23,6 @@ import {
 } from "./queries.js";
 
 const PAGE_SIZE = 100;
-
-// Charset is enforced at the route boundary too; re-asserted here because
-// owner/repo are interpolated into a GitHub search query string.
-const OWNER_RE = /^[A-Za-z0-9-]{1,39}$/;
-const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
 const actorSchema = z
   .object({ login: z.string(), __typename: z.string().optional() })
@@ -45,7 +42,6 @@ const commitHistorySchema = z.object({
           target: z.object({
             history: z
               .object({
-                totalCount: z.number(),
                 pageInfo: pageInfoSchema,
                 nodes: z.array(
                   z.object({
@@ -80,18 +76,14 @@ const reviewStateSchema = z.enum([
 
 const mergedPrsSchema = z.object({
   search: z.object({
-    issueCount: z.number(),
     pageInfo: pageInfoSchema,
     nodes: z.array(
       // Search can theoretically return non-PR nodes; `{}` rows are skipped.
       z
         .object({
           number: z.number(),
-          title: z.string(),
           createdAt: z.string(),
           mergedAt: z.string().nullable(),
-          additions: z.number(),
-          deletions: z.number(),
           author: actorSchema,
           reviews: z.object({
             totalCount: z.number(),
@@ -111,7 +103,6 @@ const mergedPrsSchema = z.object({
 
 const closedIssuesSchema = z.object({
   search: z.object({
-    issueCount: z.number(),
     pageInfo: pageInfoSchema,
     nodes: z.array(
       z
@@ -199,15 +190,19 @@ export class GitHubGraphQLGateway implements GitHubGateway {
     let after: string | null = null;
 
     for (let page = 0; page < this.maxPages; page++) {
-      const data = await this.execute(COMMIT_HISTORY_QUERY, {
-        owner: ref.owner,
-        name: ref.repo,
-        since: `${window.from}T00:00:00Z`,
-        until: `${window.to}T23:59:59Z`,
-        first: PAGE_SIZE,
-        after,
-      });
-      const parsed = this.parseUpstream(commitHistorySchema, data);
+      const parsed: z.infer<typeof commitHistorySchema> = await this.execute(
+        ref,
+        COMMIT_HISTORY_QUERY,
+        {
+          owner: ref.owner,
+          name: ref.repo,
+          since: `${window.from}T00:00:00Z`,
+          until: `${window.to}T23:59:59Z`,
+          first: PAGE_SIZE,
+          after,
+        },
+        commitHistorySchema,
+      );
       if (!parsed.repository) throw new RepoNotFoundError(ref);
       const branchRef = parsed.repository.defaultBranchRef;
       if (!branchRef?.target.history) break; // empty repository
@@ -241,21 +236,18 @@ export class GitHubGraphQLGateway implements GitHubGateway {
     let after: string | null = null;
 
     for (let page = 0; page < this.maxPages; page++) {
-      const data = await this.execute(MERGED_PRS_QUERY, {
-        q,
-        first: PAGE_SIZE,
-        after,
-      });
-      const parsed = this.parseUpstream(mergedPrsSchema, data);
+      const parsed: z.infer<typeof mergedPrsSchema> = await this.execute(
+        ref,
+        MERGED_PRS_QUERY,
+        { q, first: PAGE_SIZE, after },
+        mergedPrsSchema,
+      );
       for (const node of parsed.search.nodes) {
         if (!("number" in node) || node.mergedAt === null) continue;
         rows.push({
           number: node.number,
-          title: node.title,
           createdAt: node.createdAt,
           mergedAt: node.mergedAt,
-          additions: node.additions,
-          deletions: node.deletions,
           authorLogin: node.author?.login ?? null,
           authorIsBot: isBot(node.author),
           reviews: node.reviews.nodes.map((r) => ({
@@ -282,12 +274,12 @@ export class GitHubGraphQLGateway implements GitHubGateway {
     let after: string | null = null;
 
     for (let page = 0; page < this.maxPages; page++) {
-      const data = await this.execute(CLOSED_ISSUES_QUERY, {
-        q,
-        first: PAGE_SIZE,
-        after,
-      });
-      const parsed = this.parseUpstream(closedIssuesSchema, data);
+      const parsed: z.infer<typeof closedIssuesSchema> = await this.execute(
+        ref,
+        CLOSED_ISSUES_QUERY,
+        { q, first: PAGE_SIZE, after },
+        closedIssuesSchema,
+      );
       for (const node of parsed.search.nodes) {
         if (!("number" in node) || node.closedAt === null) continue;
         const closedBy = node.timelineItems.nodes.at(-1)?.actor ?? null;
@@ -307,28 +299,26 @@ export class GitHubGraphQLGateway implements GitHubGateway {
     return { rows, truncated };
   }
 
-  private parseUpstream<T extends z.ZodType>(
-    schema: T,
-    data: unknown,
-  ): z.infer<T> {
-    const result = schema.safeParse(data);
-    if (!result.success) {
-      throw new UpstreamError(
-        `unexpected GitHub response shape: ${result.error.issues[0]?.path.join(".") ?? "?"}`,
-      );
-    }
-    return result.data;
-  }
-
-  private async execute(
+  /**
+   * Runs one GraphQL request through the cache. Responses are validated
+   * BEFORE being cached so a malformed upstream body can never poison the
+   * cache for the rest of its TTL; cache hits are re-validated so entries
+   * written by an older schema self-heal as a miss.
+   */
+  private async execute<TOut>(
+    ref: RepoRef,
     query: string,
     variables: Record<string, unknown>,
-  ): Promise<unknown> {
+    schema: z.ZodType<TOut>,
+  ): Promise<TOut> {
     const cacheKey = createHash("sha256")
-      .update(JSON.stringify({ query, variables }))
+      .update(JSON.stringify({ endpoint: this.endpoint, query, variables }))
       .digest("hex");
     const hit = this.cache.get(cacheKey);
-    if (hit !== undefined) return JSON.parse(hit);
+    if (hit !== undefined) {
+      const cached = schema.safeParse(JSON.parse(hit));
+      if (cached.success) return cached.data;
+    }
 
     let res: Response;
     try {
@@ -371,11 +361,16 @@ export class GitHubGraphQLGateway implements GitHubGateway {
     if (!res.ok) throw new UpstreamError(`GitHub returned ${res.status}`);
 
     const body = graphqlBodySchema.safeParse(await res.json());
-    if (!body.success)
+    if (!body.success) {
       throw new UpstreamError("GitHub returned a non-GraphQL body");
+    }
     if (body.data.errors?.length) {
       if (body.data.errors.some((e) => e.type === "NOT_FOUND")) {
-        return { repository: null };
+        throw new RepoNotFoundError(ref);
+      }
+      // GraphQL rate limiting arrives as HTTP 200 with a typed error.
+      if (body.data.errors.some((e) => e.type === "RATE_LIMITED")) {
+        throw new UpstreamRateLimitedError();
       }
       throw new UpstreamError(
         `GraphQL error: ${body.data.errors[0]?.message ?? "unknown"}`,
@@ -384,7 +379,13 @@ export class GitHubGraphQLGateway implements GitHubGateway {
     if (body.data.data === undefined) {
       throw new UpstreamError("GitHub GraphQL returned no data");
     }
+    const parsed = schema.safeParse(body.data.data);
+    if (!parsed.success) {
+      throw new UpstreamError(
+        `unexpected GitHub response shape: ${parsed.error.issues[0]?.path.join(".") ?? "?"}`,
+      );
+    }
     this.cache.set(cacheKey, JSON.stringify(body.data.data));
-    return body.data.data;
+    return parsed.data;
   }
 }

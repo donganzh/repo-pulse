@@ -1,13 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { AppError } from "../errors.js";
-import type { GitHubGateway } from "../github/gateway.js";
-import { computeInsights } from "../insights/compute.js";
 import { formatIssues, validateEvidence } from "../llm/evidence.js";
 import type { NarrativeGenerator } from "../llm/narrator.js";
-import { parseRepoWindow, type WindowOptions } from "./window.js";
+import { type LoadDeps, loadInsights } from "./load.js";
 
-export interface NarrativeRouteDeps extends WindowOptions {
-  gateway: GitHubGateway;
+export interface NarrativeRouteDeps extends LoadDeps {
   narrator: NarrativeGenerator;
 }
 
@@ -16,13 +13,7 @@ export function registerNarrativeRoute(
   deps: NarrativeRouteDeps,
 ): void {
   app.get("/api/v1/repos/:owner/:repo/narrative", async (req, reply) => {
-    const { ref, window } = parseRepoWindow(req.params, req.query, deps);
-    const activity = await deps.gateway.fetchActivity(ref, window);
-    const insights = computeInsights(activity, {
-      repoSlug: `${ref.owner}/${ref.repo}`,
-      window,
-      generatedAt: deps.now().toISOString(),
-    });
+    const insights = await loadInsights(deps, req.params, req.query);
 
     let narrative = await deps.narrator.generate(insights);
     let issues = validateEvidence(narrative, insights);

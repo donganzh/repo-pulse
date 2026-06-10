@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "./config.js";
+import { loadConfig, parseSyncRepos } from "./config.js";
 
 const minimalEnv = { GITHUB_TOKEN: "test-token" };
 
@@ -27,5 +27,21 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...minimalEnv, LOG_LEVEL: "loud" })).toThrow(
       /LOG_LEVEL/,
     );
+  });
+});
+
+describe("parseSyncRepos", () => {
+  it("parses a comma-separated list, tolerating spaces and empties", () => {
+    expect(parseSyncRepos(" acme/rocket , vitest-dev/vitest ,")).toEqual([
+      { owner: "acme", repo: "rocket" },
+      { owner: "vitest-dev", repo: "vitest" },
+    ]);
+    expect(parseSyncRepos("")).toEqual([]);
+  });
+
+  it("fails fast on malformed entries", () => {
+    for (const bad of ["rocket", "a/b/c", "ac me/rocket", "acme/ro cket"]) {
+      expect(() => parseSyncRepos(bad), bad).toThrow(/SYNC_REPOS/);
+    }
   });
 });

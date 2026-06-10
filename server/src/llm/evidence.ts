@@ -26,9 +26,13 @@ function resolvePath(root: unknown, path: string): unknown {
   return current;
 }
 
-function valuesMatch(cited: number | string | null, actual: unknown): boolean {
+function valuesMatch(
+  cited: number | string | boolean | null,
+  actual: unknown,
+): boolean {
   if (cited === null) return actual === null;
   if (typeof cited === "string") return actual === cited;
+  if (typeof cited === "boolean") return actual === cited;
   if (typeof actual !== "number") return false;
   const tolerance = Math.max(Math.abs(actual) * 0.01, 0.01);
   return Math.abs(actual - cited) <= tolerance;

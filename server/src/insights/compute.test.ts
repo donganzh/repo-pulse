@@ -82,11 +82,8 @@ const richActivity: RepoActivity = {
   pulls: [
     {
       number: 1,
-      title: "Telemetry",
       createdAt: "2026-05-09T00:00:00Z",
       mergedAt: "2026-05-10T00:00:00Z", // 24h
-      additions: 100,
-      deletions: 5,
       authorLogin: "alice",
       authorIsBot: false,
       reviews: [
@@ -99,26 +96,20 @@ const richActivity: RepoActivity = {
     },
     {
       number: 2,
-      title: "Refactor",
       createdAt: "2026-05-10T00:00:00Z",
       mergedAt: "2026-05-14T00:00:00Z", // 96h
-      additions: 10,
-      deletions: 10,
       authorLogin: "bob",
       authorIsBot: false,
       reviews: [
         review("carol", "APPROVED"),
         review("carol", "CHANGES_REQUESTED"),
       ],
-      reviewsTruncated: false,
+      reviewsTruncated: true, // >50 reviews on this PR — must surface in meta
     },
     {
       number: 3,
-      title: "Hotfix",
       createdAt: "2026-05-01T00:00:00Z",
       mergedAt: "2026-05-01T12:00:00Z", // 12h
-      additions: 1,
-      deletions: 1,
       authorLogin: "alice",
       authorIsBot: false,
       reviews: [],
@@ -218,7 +209,7 @@ describe("computeInsights", () => {
     expect(insights.meta).toEqual({
       generated_at: "2026-06-09T12:00:00Z",
       default_branch: "main",
-      truncated: { commits: false, pulls: true, issues: false },
+      truncated: { commits: false, pulls: true, issues: false, reviews: true },
       bots: { commits: 2, reviews: 1 },
     });
   });
@@ -246,6 +237,35 @@ describe("computeInsights", () => {
       median_hours_to_close: null,
       top_closers: [],
     });
+  });
+
+  it("pins nearest-rank percentile behavior for even counts (lower middle)", () => {
+    const activity: RepoActivity = {
+      ...emptyActivity(),
+      pulls: [
+        {
+          number: 1,
+          createdAt: "2026-05-01T00:00:00Z",
+          mergedAt: "2026-05-01T12:00:00Z", // 12h
+          authorLogin: "a",
+          authorIsBot: false,
+          reviews: [],
+          reviewsTruncated: false,
+        },
+        {
+          number: 2,
+          createdAt: "2026-05-02T00:00:00Z",
+          mergedAt: "2026-05-03T00:00:00Z", // 24h
+          authorLogin: "a",
+          authorIsBot: false,
+          reviews: [],
+          reviewsTruncated: false,
+        },
+      ],
+    };
+    const insights = computeInsights(activity, CTX);
+    expect(insights.pr_flow.median_hours_to_merge).toBe(12);
+    expect(insights.pr_flow.p90_hours_to_merge).toBe(24);
   });
 
   it("breaks ranking ties deterministically by login", () => {

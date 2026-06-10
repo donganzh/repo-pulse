@@ -243,6 +243,44 @@ describe("GitHubGraphQLGateway", () => {
     ).rejects.toBeInstanceOf(RepoNotFoundError);
   });
 
+  it("maps GraphQL-level RATE_LIMITED errors (HTTP 200) to 503", async () => {
+    const impl = (async () =>
+      new Response(
+        JSON.stringify({
+          errors: [
+            { type: "RATE_LIMITED", message: "API rate limit exceeded" },
+          ],
+        }),
+        { status: 200 },
+      )) as typeof fetch;
+
+    await expect(
+      makeGateway(impl).fetchActivity(REF, WINDOW),
+    ).rejects.toBeInstanceOf(UpstreamRateLimitedError);
+  });
+
+  it("never caches malformed upstream bodies", async () => {
+    let fetches = 0;
+    const impl = (async () => {
+      fetches++;
+      return new Response(
+        JSON.stringify({ data: { repository: { defaultBranchRef: 12 } } }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    const gateway = makeGateway(impl);
+
+    await expect(gateway.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
+      UpstreamError,
+    );
+    const firstRound = fetches;
+    await expect(gateway.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
+      UpstreamError,
+    );
+    // A poisoned cache would serve the bad body without refetching.
+    expect(fetches).toBeGreaterThan(firstRound);
+  });
+
   it("maps exhausted rate limit to 503 with reset time", async () => {
     const impl = (async () =>
       new Response("rate limited", {

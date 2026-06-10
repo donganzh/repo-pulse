@@ -27,10 +27,10 @@ export const narrativeSchema = z.object({
           .describe(
             'path into the insights payload, e.g. "pr_flow.p90_hours_to_merge" or "reviewers.top[0].reviews"',
           ),
-        value: z.union([z.number(), z.string(), z.null()]),
+        value: z.union([z.number(), z.string(), z.boolean(), z.null()]),
       }),
     )
-    .min(1)
+    .min(2)
     .max(6),
 });
 

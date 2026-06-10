@@ -135,6 +135,27 @@ describe("validateEvidence", () => {
     }
   });
 
+  it("matches boolean metrics like truncation flags exactly", () => {
+    const ok = validateEvidence(
+      narrativeWith({
+        claim: "commit data is complete",
+        metric_path: "meta.truncated.commits",
+        value: false,
+      }),
+      insights,
+    );
+    expect(ok).toEqual([]);
+    const bad = validateEvidence(
+      narrativeWith({
+        claim: "x",
+        metric_path: "meta.truncated.commits",
+        value: true,
+      }),
+      insights,
+    );
+    expect(bad).toHaveLength(1);
+  });
+
   it("matches null only against null metrics", () => {
     const ok = validateEvidence(
       narrativeWith({

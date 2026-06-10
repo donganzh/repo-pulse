@@ -71,6 +71,21 @@ describe("GET /api/v1/repos/:owner/:repo/narrative", () => {
     expect(narrator.calls).toHaveLength(2);
   });
 
+  it("maps narrator failures: AppError keeps its status, unknown errors hide internals", async () => {
+    const { AppError } = await import("../errors.js");
+    const limited = new FakeNarrator(
+      new AppError(503, "Anthropic rate limit exhausted"),
+    );
+    const res503 = await appWith(limited).inject({ method: "GET", url: URL });
+    expect(res503.statusCode).toBe(503);
+    expect(res503.json().title).toBe("Anthropic rate limit exhausted");
+
+    const broken = new FakeNarrator(new Error("sdk blew up: secret detail"));
+    const res500 = await appWith(broken).inject({ method: "GET", url: URL });
+    expect(res500.statusCode).toBe(500);
+    expect(res500.body).not.toContain("secret detail");
+  });
+
   it("answers 503 when no ANTHROPIC_API_KEY is configured", async () => {
     const app = buildApp({
       gateway: new FakeGitHubGateway(),

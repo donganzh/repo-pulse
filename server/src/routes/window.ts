@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { AppError } from "../errors.js";
-import type { DateWindow, RepoRef } from "../github/gateway.js";
+import {
+  type DateWindow,
+  OWNER_RE,
+  REPO_RE,
+  type RepoRef,
+} from "../github/gateway.js";
 
 const paramsSchema = z.object({
-  owner: z
-    .string()
-    .regex(/^[A-Za-z0-9-]{1,39}$/, "owner contains invalid characters"),
-  repo: z
-    .string()
-    .regex(/^[A-Za-z0-9._-]{1,100}$/, "repo contains invalid characters"),
+  owner: z.string().regex(OWNER_RE, "owner contains invalid characters"),
+  repo: z.string().regex(REPO_RE, "repo contains invalid characters"),
 });
 
 const querySchema = z.object({

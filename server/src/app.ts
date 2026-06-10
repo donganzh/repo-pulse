@@ -1,3 +1,4 @@
+import fastifyStatic from "@fastify/static";
 import fastify, { type FastifyInstance } from "fastify";
 import { toProblem } from "./errors.js";
 import type { GitHubGateway } from "./github/gateway.js";
@@ -15,6 +16,8 @@ export interface AppDeps {
   logLevel?: string;
   /** Test seam: capture log output to assert redaction. */
   logStream?: { write(msg: string): void };
+  /** Absolute path to built frontend assets; served at / when provided. */
+  webDist?: string;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -61,6 +64,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     narrator: deps.narrator ?? new UnconfiguredNarrator(),
     ...windowOpts,
   });
+
+  if (deps.webDist) {
+    app.register(fastifyStatic, { root: deps.webDist });
+  }
 
   return app;
 }

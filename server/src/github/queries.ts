@@ -6,7 +6,6 @@ query CommitHistory($owner: String!, $name: String!, $since: GitTimestamp!, $unt
       target {
         ... on Commit {
           history(since: $since, until: $until, first: $first, after: $after) {
-            totalCount
             pageInfo { hasNextPage endCursor }
             nodes {
               oid
@@ -25,16 +24,12 @@ query CommitHistory($owner: String!, $name: String!, $since: GitTimestamp!, $unt
 export const MERGED_PRS_QUERY = `
 query MergedPRs($q: String!, $first: Int!, $after: String) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
-    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
         number
-        title
         createdAt
         mergedAt
-        additions
-        deletions
         author { login __typename }
         reviews(first: 50) {
           totalCount
@@ -48,7 +43,6 @@ query MergedPRs($q: String!, $first: Int!, $after: String) {
 export const CLOSED_ISSUES_QUERY = `
 query ClosedIssues($q: String!, $first: Int!, $after: String) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
-    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on Issue {

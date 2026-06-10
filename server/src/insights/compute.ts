@@ -43,7 +43,13 @@ export interface Insights {
   meta: {
     generated_at: string;
     default_branch: string | null;
-    truncated: { commits: boolean; pulls: boolean; issues: boolean };
+    truncated: {
+      commits: boolean;
+      pulls: boolean;
+      issues: boolean;
+      /** True when any PR in the window had more reviews than were fetched. */
+      reviews: boolean;
+    };
     bots: { commits: number; reviews: number };
   };
 }
@@ -210,7 +216,10 @@ export function computeInsights(
     meta: {
       generated_at: ctx.generatedAt,
       default_branch: activity.defaultBranch,
-      truncated: activity.truncated,
+      truncated: {
+        ...activity.truncated,
+        reviews: activity.pulls.some((p) => p.reviewsTruncated),
+      },
       bots: { commits: botCommits, reviews: botReviews },
     },
   };

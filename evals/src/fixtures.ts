@@ -32,7 +32,12 @@ function base(overrides: Partial<Insights>): Insights {
     meta: {
       generated_at: "2026-06-09T12:00:00Z",
       default_branch: "main",
-      truncated: { commits: false, pulls: false, issues: false },
+      truncated: {
+        commits: false,
+        pulls: false,
+        issues: false,
+        reviews: false,
+      },
       bots: { commits: 0, reviews: 0 },
     },
     ...overrides,
@@ -264,7 +269,12 @@ export const CASES: EvalCase[] = [
       meta: {
         generated_at: "2026-06-09T12:00:00Z",
         default_branch: "main",
-        truncated: { commits: false, pulls: false, issues: false },
+        truncated: {
+          commits: false,
+          pulls: false,
+          issues: false,
+          reviews: false,
+        },
         bots: { commits: 41, reviews: 22 },
       },
     }),
@@ -334,7 +344,7 @@ export const CASES: EvalCase[] = [
       meta: {
         generated_at: "2026-06-09T12:00:00Z",
         default_branch: "main",
-        truncated: { commits: true, pulls: true, issues: true },
+        truncated: { commits: true, pulls: true, issues: true, reviews: true },
         bots: { commits: 30, reviews: 45 },
       },
     }),

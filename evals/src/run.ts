@@ -85,7 +85,7 @@ async function judge(
 ): Promise<JudgeScore | null> {
   const res = await client.messages.parse({
     model: MODEL,
-    max_tokens: 2048,
+    max_tokens: 16000,
     thinking: { type: "adaptive" },
     system:
       "You grade an analytics narrative against the ONLY ground truth: the input metrics JSON. Penalize faithfulness for any claim not derivable from it. The fixture has a planted story; insight measures whether the narrative found it.",
