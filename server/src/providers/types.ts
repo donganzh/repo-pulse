@@ -68,7 +68,7 @@ export interface RepoActivity {
   truncated: { commits: boolean; pulls: boolean; issues: boolean };
 }
 
-export interface GitHubGateway {
+export interface ActivityProvider {
   fetchActivity(ref: RepoRef, window: DateWindow): Promise<RepoActivity>;
 }
 

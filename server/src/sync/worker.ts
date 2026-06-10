@@ -1,4 +1,8 @@
-import type { DateWindow, GitHubGateway, RepoRef } from "../github/gateway.js";
+import type {
+  ActivityProvider,
+  DateWindow,
+  RepoRef,
+} from "../providers/types.js";
 
 interface SyncLogger {
   info(obj: object, msg: string): void;
@@ -6,7 +10,7 @@ interface SyncLogger {
 }
 
 export interface SyncWorkerOptions {
-  gateway: GitHubGateway;
+  provider: ActivityProvider;
   repos: RepoRef[];
   intervalSeconds: number;
   /** Trailing window to keep warm — matches the /insights default. */
@@ -41,7 +45,7 @@ export class SyncWorker {
     const window = this.window();
     for (const ref of this.opts.repos) {
       try {
-        const activity = await this.opts.gateway.fetchActivity(ref, window);
+        const activity = await this.opts.provider.fetchActivity(ref, window);
         this.opts.logger.info(
           {
             repo: `${ref.owner}/${ref.repo}`,

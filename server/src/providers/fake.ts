@@ -1,9 +1,9 @@
 import type {
+  ActivityProvider,
   DateWindow,
-  GitHubGateway,
   RepoActivity,
   RepoRef,
-} from "./gateway.js";
+} from "./types.js";
 
 export function emptyActivity(): RepoActivity {
   return {
@@ -15,7 +15,7 @@ export function emptyActivity(): RepoActivity {
   };
 }
 
-export class FakeGitHubGateway implements GitHubGateway {
+export class FakeActivityProvider implements ActivityProvider {
   readonly calls: Array<{ ref: RepoRef; window: DateWindow }> = [];
 
   constructor(

@@ -1,7 +1,10 @@
 import { z } from "zod";
-import { OWNER_RE, REPO_RE, type RepoRef } from "./github/gateway.js";
+import { OWNER_RE, REPO_RE, type RepoRef } from "./providers/types.js";
 
 const schema = z.object({
+  /** Activity source. Single member today — extend together with
+   * providers/factory.ts when adding an integration. */
+  PROVIDER: z.enum(["github"]).default("github"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().default("127.0.0.1"),
   GITHUB_TOKEN: z

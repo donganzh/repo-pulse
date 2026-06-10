@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
-import { emptyActivity, FakeGitHubGateway } from "../github/fake.js";
+import { emptyActivity, FakeActivityProvider } from "../providers/fake.js";
 import {
   type RepoActivity,
   RepoNotFoundError,
   UpstreamRateLimitedError,
-} from "../github/gateway.js";
+} from "../providers/types.js";
 
 const NOW = () => new Date("2026-06-09T15:00:00Z");
 
-function appWith(gateway: FakeGitHubGateway, maxWindowDays = 180) {
-  return buildApp({ gateway, maxWindowDays, now: NOW, logLevel: "silent" });
+function appWith(provider: FakeActivityProvider, maxWindowDays = 180) {
+  return buildApp({ provider, maxWindowDays, now: NOW, logLevel: "silent" });
 }
 
 const activity: RepoActivity = {
@@ -30,8 +30,8 @@ const activity: RepoActivity = {
 
 describe("GET /api/v1/repos/:owner/:repo/insights", () => {
   it("returns computed insights with cache headers", async () => {
-    const gateway = new FakeGitHubGateway(activity);
-    const res = await appWith(gateway).inject({
+    const provider = new FakeActivityProvider(activity);
+    const res = await appWith(provider).inject({
       method: "GET",
       url: "/api/v1/repos/acme/rocket/insights?from=2026-05-01&to=2026-05-31",
     });
@@ -43,7 +43,7 @@ describe("GET /api/v1/repos/:owner/:repo/insights", () => {
     expect(body.period).toEqual({ from: "2026-05-01", to: "2026-05-31" });
     expect(body.contributors.total_commits).toBe(1);
     expect(body.meta.generated_at).toBe("2026-06-09T15:00:00.000Z");
-    expect(gateway.calls).toEqual([
+    expect(provider.calls).toEqual([
       {
         ref: { owner: "acme", repo: "rocket" },
         window: { from: "2026-05-01", to: "2026-05-31" },
@@ -52,14 +52,14 @@ describe("GET /api/v1/repos/:owner/:repo/insights", () => {
   });
 
   it("defaults to the trailing 30-day window ending today", async () => {
-    const gateway = new FakeGitHubGateway();
-    const res = await appWith(gateway).inject({
+    const provider = new FakeActivityProvider();
+    const res = await appWith(provider).inject({
       method: "GET",
       url: "/api/v1/repos/acme/rocket/insights",
     });
 
     expect(res.statusCode).toBe(200);
-    expect(gateway.calls[0]?.window).toEqual({
+    expect(provider.calls[0]?.window).toEqual({
       from: "2026-05-11",
       to: "2026-06-09",
     });
@@ -79,18 +79,18 @@ describe("GET /api/v1/repos/:owner/:repo/insights", () => {
       /after/,
     ],
   ])("rejects %s with 400 problem+json", async (_label, url, detailRe) => {
-    const gateway = new FakeGitHubGateway();
-    const res = await appWith(gateway).inject({ method: "GET", url });
+    const provider = new FakeActivityProvider();
+    const res = await appWith(provider).inject({ method: "GET", url });
 
     expect(res.statusCode).toBe(400);
     expect(res.headers["content-type"]).toContain("application/problem+json");
     expect(res.json().detail).toMatch(detailRe);
-    expect(gateway.calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
   });
 
   it("rejects windows above the configured cap", async () => {
-    const gateway = new FakeGitHubGateway();
-    const res = await appWith(gateway, 30).inject({
+    const provider = new FakeActivityProvider();
+    const res = await appWith(provider, 30).inject({
       method: "GET",
       url: "/api/v1/repos/acme/rocket/insights?from=2026-01-01&to=2026-06-01",
     });
@@ -99,8 +99,8 @@ describe("GET /api/v1/repos/:owner/:repo/insights", () => {
     expect(res.json().detail).toContain("maximum is 30");
   });
 
-  it("maps gateway errors to their HTTP status", async () => {
-    const notFound = new FakeGitHubGateway(
+  it("maps provider errors to their HTTP status", async () => {
+    const notFound = new FakeActivityProvider(
       emptyActivity(),
       new RepoNotFoundError({ owner: "acme", repo: "gone" }),
     );
@@ -111,7 +111,7 @@ describe("GET /api/v1/repos/:owner/:repo/insights", () => {
     expect(res404.statusCode).toBe(404);
     expect(res404.json().title).toBe("Repository not found");
 
-    const limited = new FakeGitHubGateway(
+    const limited = new FakeActivityProvider(
       emptyActivity(),
       new UpstreamRateLimitedError("2026-06-09T16:00:00Z"),
     );

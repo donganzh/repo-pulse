@@ -5,7 +5,7 @@ import {
   OWNER_RE,
   REPO_RE,
   type RepoRef,
-} from "../github/gateway.js";
+} from "../providers/types.js";
 
 const paramsSchema = z.object({
   owner: z.string().regex(OWNER_RE, "owner contains invalid characters"),

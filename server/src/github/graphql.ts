@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { QueryCache } from "../cache/sqlite.js";
 import {
+  type ActivityProvider,
   type CommitRow,
   type DateWindow,
-  type GitHubGateway,
   type IssueRow,
   OWNER_RE,
   type PullRow,
@@ -15,7 +15,7 @@ import {
   UpstreamError,
   UpstreamRateLimitedError,
   UpstreamTimeoutError,
-} from "./gateway.js";
+} from "../providers/types.js";
 import {
   CLOSED_ISSUES_QUERY,
   COMMIT_HISTORY_QUERY,
@@ -135,7 +135,7 @@ function isBot(
   return actor.__typename === "Bot" || (actor.login ?? "").endsWith("[bot]");
 }
 
-export interface GitHubGraphQLOptions {
+export interface GitHubProviderOptions {
   token: string;
   endpoint: string;
   cache: QueryCache;
@@ -144,7 +144,7 @@ export interface GitHubGraphQLOptions {
   timeoutMs?: number;
 }
 
-export class GitHubGraphQLGateway implements GitHubGateway {
+export class GitHubProvider implements ActivityProvider {
   private readonly token: string;
   private readonly endpoint: string;
   private readonly cache: QueryCache;
@@ -152,7 +152,7 @@ export class GitHubGraphQLGateway implements GitHubGateway {
   private readonly maxPages: number;
   private readonly timeoutMs: number;
 
-  constructor(opts: GitHubGraphQLOptions) {
+  constructor(opts: GitHubProviderOptions) {
     this.token = opts.token;
     this.endpoint = opts.endpoint;
     this.cache = opts.cache;

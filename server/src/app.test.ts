@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { AppError } from "./errors.js";
-import { FakeGitHubGateway } from "./github/fake.js";
+import { FakeActivityProvider } from "./providers/fake.js";
 
 describe("app basics", () => {
   it("serves /healthz", async () => {
     const app = buildApp({
-      gateway: new FakeGitHubGateway(),
+      provider: new FakeActivityProvider(),
       logLevel: "silent",
     });
     const res = await app.inject({ method: "GET", url: "/healthz" });
@@ -16,7 +16,7 @@ describe("app basics", () => {
 
   it("returns problem+json for unknown routes", async () => {
     const app = buildApp({
-      gateway: new FakeGitHubGateway(),
+      provider: new FakeActivityProvider(),
       logLevel: "silent",
     });
     const res = await app.inject({ method: "GET", url: "/nope" });
@@ -27,7 +27,7 @@ describe("app basics", () => {
 
   it("maps AppError to its status and hides internals on unexpected errors", async () => {
     const app = buildApp({
-      gateway: new FakeGitHubGateway(),
+      provider: new FakeActivityProvider(),
       logLevel: "silent",
     });
     app.get("/teapot", async () => {

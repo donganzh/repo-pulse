@@ -5,8 +5,8 @@ import {
   UpstreamError,
   UpstreamRateLimitedError,
   UpstreamTimeoutError,
-} from "./gateway.js";
-import { GitHubGraphQLGateway } from "./graphql.js";
+} from "../providers/types.js";
+import { GitHubProvider } from "./graphql.js";
 
 const REF = { owner: "acme", repo: "rocket" };
 const WINDOW = { from: "2026-05-01", to: "2026-05-31" };
@@ -77,7 +77,7 @@ function stubFetch(
 }
 
 function makeGateway(impl: typeof fetch, opts: { maxPages?: number } = {}) {
-  return new GitHubGraphQLGateway({
+  return new GitHubProvider({
     token: "test-token-do-not-leak",
     endpoint: "https://api.github.test/graphql",
     cache: new InMemoryCache(600),
@@ -86,7 +86,7 @@ function makeGateway(impl: typeof fetch, opts: { maxPages?: number } = {}) {
   });
 }
 
-describe("GitHubGraphQLGateway", () => {
+describe("GitHubProvider", () => {
   it("maps rows with null-user fallback and bot detection", async () => {
     const { impl } = stubFetch((name) => {
       if (name === "commits")
@@ -220,11 +220,11 @@ describe("GitHubGraphQLGateway", () => {
       fetches++;
       return name === "commits" ? commitPage({}) : emptySearch;
     });
-    const gateway = makeGateway(impl);
+    const provider = makeGateway(impl);
 
-    await gateway.fetchActivity(REF, WINDOW);
+    await provider.fetchActivity(REF, WINDOW);
     expect(fetches).toBe(3);
-    await gateway.fetchActivity(REF, WINDOW);
+    await provider.fetchActivity(REF, WINDOW);
     expect(fetches).toBe(3); // all three queries cached
   });
 
@@ -268,13 +268,13 @@ describe("GitHubGraphQLGateway", () => {
         { status: 200 },
       );
     }) as typeof fetch;
-    const gateway = makeGateway(impl);
+    const provider = makeGateway(impl);
 
-    await expect(gateway.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
+    await expect(provider.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
       UpstreamError,
     );
     const firstRound = fetches;
-    await expect(gateway.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
+    await expect(provider.fetchActivity(REF, WINDOW)).rejects.toBeInstanceOf(
       UpstreamError,
     );
     // A poisoned cache would serve the bad body without refetching.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyActivity } from "../github/fake.js";
 import { computeInsights, type Insights } from "../insights/compute.js";
+import { emptyActivity } from "../providers/fake.js";
 import { validateEvidence } from "./evidence.js";
 import type { Narrative } from "./narrator.js";
 

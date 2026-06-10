@@ -1,4 +1,4 @@
-import type { DateWindow, RepoActivity } from "../github/gateway.js";
+import type { DateWindow, RepoActivity } from "../providers/types.js";
 
 export interface ContributorStat {
   login: string;

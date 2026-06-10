@@ -2,19 +2,15 @@ import { existsSync } from "node:fs";
 import { buildApp } from "./app.js";
 import { SqliteCache } from "./cache/sqlite.js";
 import { loadConfig, parseSyncRepos } from "./config.js";
-import { GitHubGraphQLGateway } from "./github/graphql.js";
 import { ClaudeNarrator, UnconfiguredNarrator } from "./llm/claude.js";
+import { createProvider } from "./providers/factory.js";
 import { SyncWorker } from "./sync/worker.js";
 
 const config = loadConfig(process.env);
 const syncRepos = parseSyncRepos(config.SYNC_REPOS);
 
 const cache = new SqliteCache(config.CACHE_DB_PATH, config.CACHE_TTL_SECONDS);
-const gateway = new GitHubGraphQLGateway({
-  token: config.GITHUB_TOKEN,
-  endpoint: config.GITHUB_GRAPHQL_URL,
-  cache,
-});
+const provider = createProvider(config, cache);
 const narrator = config.ANTHROPIC_API_KEY
   ? new ClaudeNarrator({
       apiKey: config.ANTHROPIC_API_KEY,
@@ -26,7 +22,7 @@ const webDist =
   config.WEB_DIST && existsSync(config.WEB_DIST) ? config.WEB_DIST : undefined;
 
 const app = buildApp({
-  gateway,
+  provider,
   narrator,
   maxWindowDays: config.MAX_WINDOW_DAYS,
   logLevel: config.LOG_LEVEL,
@@ -44,7 +40,7 @@ if (config.WEB_DIST && !webDist) {
 }
 
 const worker = new SyncWorker({
-  gateway,
+  provider,
   repos: syncRepos,
   intervalSeconds: config.SYNC_INTERVAL_SECONDS,
   windowDays: 30,

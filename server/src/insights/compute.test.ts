@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyActivity } from "../github/fake.js";
-import type { RepoActivity } from "../github/gateway.js";
+import { emptyActivity } from "../providers/fake.js";
+import type { RepoActivity } from "../providers/types.js";
 import { computeInsights } from "./compute.js";
 
 const CTX = {
