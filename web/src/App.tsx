@@ -58,7 +58,13 @@ function Dashboard({ target }: { target: RepoWindow }) {
       <section className="insights" aria-label="Insights">
         <p className="folio">
           <strong>
-            {target.owner}/{target.repo}
+            <a
+              href={`https://github.com/${target.owner}/${target.repo}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {target.owner}/{target.repo}
+            </a>
           </strong>
           <span>
             {target.from} → {target.to}
