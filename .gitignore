@@ -12,3 +12,4 @@ coverage/
 # local working files, not part of the submission
 .loop/
 CLAUDE.md
+.playwright-mcp/
