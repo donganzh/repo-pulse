@@ -38,9 +38,24 @@ function ContributorsTable({ data }: { data: Insights }) {
           </tr>
         </thead>
         <tbody>
+          {rows.length === 0 && (
+            <tr>
+              <td className="board-empty" colSpan={5}>
+                no commits in window
+              </td>
+            </tr>
+          )}
           {rows.map((c) => (
             <tr key={c.login}>
-              <td className="login">{c.login}</td>
+              <td className="login">
+                <a
+                  href={`https://github.com/${c.login}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {c.login}
+                </a>
+              </td>
               <td className="num primary-col">
                 {fmtInt(c.commits)}
                 <MetricBar value={c.commits} max={max} />
@@ -83,9 +98,24 @@ function ReviewersTable({ data }: { data: Insights }) {
           </tr>
         </thead>
         <tbody>
+          {rows.length === 0 && (
+            <tr>
+              <td className="board-empty" colSpan={5}>
+                no reviews in window
+              </td>
+            </tr>
+          )}
           {rows.map((r) => (
             <tr key={r.login}>
-              <td className="login">{r.login}</td>
+              <td className="login">
+                <a
+                  href={`https://github.com/${r.login}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {r.login}
+                </a>
+              </td>
               <td className="num primary-col">
                 {fmtInt(r.reviews)}
                 <MetricBar value={r.reviews} max={max} />

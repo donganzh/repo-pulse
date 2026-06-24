@@ -13,17 +13,35 @@ export function IssueClosers({ flow }: { flow: Insights["issue_flow"] }) {
       {rows.length === 0 ? (
         <p className="closers-empty">no issues closed by humans in window</p>
       ) : (
-        <ol className="closers-list">
-          {rows.map((c) => (
-            <li key={c.login} className="closer">
-              <span className="login">{c.login}</span>
-              <span className="num closer-count">
-                {fmtInt(c.closed)}
-                <MetricBar value={c.closed} max={max} />
-              </span>
-            </li>
-          ))}
-        </ol>
+        <table className="board-table">
+          <thead>
+            <tr>
+              <th scope="col">login</th>
+              <th scope="col" className="num primary-col">
+                closed
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr key={c.login}>
+                <td className="login">
+                  <a
+                    href={`https://github.com/${c.login}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {c.login}
+                  </a>
+                </td>
+                <td className="num primary-col">
+                  {fmtInt(c.closed)}
+                  <MetricBar value={c.closed} max={max} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );
